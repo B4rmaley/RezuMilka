@@ -1,0 +1,11 @@
+* { box-sizing: border-box }
+body { margin: 0; font-family: Arial, sans-serif }
+.container { display: flex }
+.sidebar { width: 300px; background: #f4f4f4; padding: 1rem }
+.resume-preview { flex: 1; padding: 1rem; max-width: 800px; margin: 0 auto }
+.no-print { display: none }
+@media print {
+  .no-print { display: none }
+  .container { flex-direction: column; align-items: center }
+  .sidebar, .resume-preview { width: 100%; }
+}
