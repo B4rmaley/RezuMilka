@@ -1,0 +1,21 @@
+# Отчёт о совпадениях ID
+
+## Совпадающие id:
+- resume-form
+- resume-preview
+- btn-save
+- btn-load
+- btn-pdf
+- btn-ai-summary
+- btn-ai-exp
+
+## id в HTML, которых нет в JS:
+- name
+- email
+- summary
+
+## id в JS, которых нет в HTML:
+- (нет)
+
+## Вывод:
+Все ID, используемые в JS (document.getElementById), присутствуют в HTML. Однако в HTML есть дополнительные ID (name, email, summary), которые не используются в JS. Нет необходимости править файлы.

@@ -1,9 +1,22 @@
-import { initEditor, saveDraft, loadDraft, downloadPDF } from './editor.js';
+import { initEditor, saveDraft, loadDraft } from './editor.js';
 import { initAI, generateSummary, generateExperience } from './ai.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('resume-form');
   const preview = document.getElementById('resume-preview');
+  const aiInput = document.getElementById('ai-input');
+
+  function showToast(message, type = 'success') {
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.classList.add('show'), 10);
+    setTimeout(() => {
+      toast.classList.remove('show');
+      setTimeout(() => toast.remove(), 300);
+    }, 3000);
+  }
 
   function getFormData() {
     if (!form) return { personal: {} };
@@ -40,84 +53,88 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  if (typeof initEditor === 'function') {
-    initEditor(renderPreview);
-  }
-  if (typeof initAI === 'function') {
-    initAI();
-  }
+  if (typeof initEditor === 'function') initEditor(renderPreview);
+  if (typeof initAI === 'function') initAI();
 
-  const btnSave = document.getElementById('btn-save');
-  if (btnSave) {
-    btnSave.addEventListener('click', () => {
-      const data = getFormData();
-      localStorage.setItem('resumeDraft', JSON.stringify(data));
-      alert('Черновик сохранен!');
-    });
-  }
+  document.getElementById('btn-save')?.addEventListener('click', () => {
+    const data = getFormData();
+    localStorage.setItem('resumeDraft', JSON.stringify(data));
+    showToast('Черновик сохранен!');
+  });
 
-  const btnLoad = document.getElementById('btn-load');
-  if (btnLoad) {
-    btnLoad.addEventListener('click', () => {
-      const saved = localStorage.getItem('resumeDraft');
-      if (saved) {
-        const data = JSON.parse(saved);
-        if (form) {
-          if (form.elements['name']) form.elements['name'].value = data.personal?.name || '';
-          if (form.elements['email']) form.elements['email'].value = data.personal?.email || '';
-          if (form.elements['summary']) form.elements['summary'].value = data.personal?.summary || '';
-        }
-        renderPreview(data);
+  document.getElementById('btn-load')?.addEventListener('click', () => {
+    const saved = localStorage.getItem('resumeDraft');
+    if (saved) {
+      const data = JSON.parse(saved);
+      if (form) {
+        if (form.elements['name']) form.elements['name'].value = data.personal?.name || '';
+        if (form.elements['email']) form.elements['email'].value = data.personal?.email || '';
+        if (form.elements['summary']) form.elements['summary'].value = data.personal?.summary || '';
       }
-    });
-  }
+      renderPreview(data);
+      showToast('Черновик загружен!');
+    } else {
+      showToast('Сохраненных черновиков нет', 'error');
+    }
+  });
 
-  const btnPdf = document.getElementById('btn-pdf');
-  if (btnPdf) {
-    btnPdf.addEventListener('click', () => {
-      const element = document.getElementById('resume-preview');
-      if (element && window.html2pdf) {
-        window.html2pdf().from(element).save('resume.pdf');
-      } else {
-        alert('Ошибка: библиотека PDF не загружена');
-      }
-    });
-  }
+  document.getElementById('btn-pdf')?.addEventListener('click', () => {
+    if (preview && window.html2pdf) {
+      showToast('Генерация PDF...', 'info');
+      window.html2pdf().from(preview).save('resume.pdf');
+    } else {
+      showToast('Ошибка библиотеки PDF', 'error');
+    }
+  });
 
-  const btnAiSummary = document.getElementById('btn-ai-summary');
-  if (btnAiSummary) {
-    btnAiSummary.addEventListener('click', async () => {
-      const rawInput = prompt('Введите краткую информацию о себе (сырой текст):');
-      if (rawInput) {
-        btnAiSummary.textContent = 'Генерация...';
-        const result = await generateSummary(rawInput);
-        if (result && form.elements['summary']) {
-          form.elements['summary'].value = result;
-          renderPreview(getFormData());
-        } else {
-          alert('Ошибка при генерации. Проверьте, запущен ли Ollama.');
-        }
-        btnAiSummary.textContent = 'Сгенерировать Summary';
-      }
-    });
-  }
+  document.getElementById('btn-ai-summary')?.addEventListener('click', async (e) => {
+    const text = aiInput?.value.trim();
+    if (!text) {
+      showToast('Введите текст для генерации!', 'error');
+      return;
+    }
+    
+    const btn = e.target;
+    btn.textContent = 'Генерация...';
+    btn.disabled = true;
 
-  const btnAiExp = document.getElementById('btn-ai-exp');
-  if (btnAiExp) {
-    btnAiExp.addEventListener('click', async () => {
-      const rawInput = prompt('Введите сырой текст об опыте работы:');
-      if (rawInput) {
-        btnAiExp.textContent = 'Генерация...';
-        const result = await generateExperience(rawInput);
-        if (result) {
-          alert('Сгенерированный опыт:\n\n' + result + '\n\n(Скопируйте его в поле описания)');
-        } else {
-          alert('Ошибка при генерации. Проверьте, запущен ли Ollama.');
-        }
-        btnAiExp.textContent = 'Добавить опыт (ИИ)';
-      }
-    });
-  }
+    const result = await generateSummary(text);
+    
+    if (result && form.elements['summary']) {
+      form.elements['summary'].value = result;
+      renderPreview(getFormData());
+      showToast('Summary успешно сгенерирован!');
+    } else if (!result) {
+      showToast('Ошибка генерации. Проверьте Ollama.', 'error');
+    }
+    
+    btn.textContent = '✨ Сгенерировать Summary';
+    btn.disabled = false;
+  });
+
+  document.getElementById('btn-ai-exp')?.addEventListener('click', async (e) => {
+    const text = aiInput?.value.trim();
+    if (!text) {
+      showToast('Введите текст для генерации!', 'error');
+      return;
+    }
+
+    const btn = e.target;
+    btn.textContent = 'Генерация...';
+    btn.disabled = true;
+
+    const result = await generateExperience(text);
+    
+    if (result) {
+      showToast('Опыт сгенерирован! Текст выведен в консоль (F12).');
+      console.log('Сгенерированный опыт:', result);
+    } else {
+      showToast('Ошибка генерации. Проверьте Ollama.', 'error');
+    }
+    
+    btn.textContent = '✨ Добавить опыт (ИИ)';
+    btn.disabled = false;
+  });
 
   renderPreview(getFormData());
 });
