@@ -1,48 +1,54 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Rezumilka - AI Resume Builder</title>
-    <link rel="stylesheet" href="src/css/style.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Rezumilka — конструктор резюме с локальной генерацией текста через Ollama.">
+  <title>Rezumilka — AI Resume Builder</title>
+  <link rel="stylesheet" href="src/css/style.css">
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script type="module" src="src/js/app.js"></script>
 </head>
 <body>
-    <div class="app-container">
-        <aside class="sidebar">
-            <h2>Редактор</h2>
-            <form id="resume-form">
-                <div class="form-group">
-                    <label for="name">Имя и Фамилия</label>
-                    <input type="text" id="name" name="name" placeholder="Иван Петров">
-                </div>
-                <div class="form-group">
-                    <label for="email">Email</label>
-                    <input type="email" id="email" name="email" placeholder="ivan@example.com">
-                </div>
-                <div class="form-group">
-                    <label for="summary">Краткое описание (Summary)</label>
-                    <textarea id="summary" name="summary" rows="4" placeholder="Frontend-разработчик с опытом..."></textarea>
-                </div>
-                <div class="form-group">
-                    <label for="ai-input">Сырой текст для ИИ</label>
-                    <textarea id="ai-input" rows="2" placeholder="Например: работал в Яндексе, делал фронтенд на React..."></textarea>
-                </div>
-                <div class="form-group">
-                    <button type="button" id="btn-ai-summary" class="btn-ai">✨ Сгенерировать Summary</button>
-                    <button type="button" id="btn-ai-exp" class="btn-ai">✨ Добавить опыт (ИИ)</button>
-                </div>
-                <div class="form-group controls">
-                    <button type="button" id="btn-save" class="btn-primary">💾 Сохранить черновик</button>
-                    <button type="button" id="btn-load" class="btn-secondary">📂 Загрузить черновик</button>
-                    <button type="button" id="btn-pdf" class="btn-success">📄 Скачать PDF</button>
-                </div>
-            </form>
-        </aside>
-        <main class="preview-area">
-            <div id="resume-preview" class="resume-paper"></div>
-        </main>
-    </div>
-    <script type="module" src="src/js/app.js"></script>
+  <div class="app-container">
+    <aside class="sidebar">
+      <h2>Редактор резюме</h2>
+      <form id="resume-form">
+        <div class="form-group">
+          <label for="name">Имя и фамилия</label>
+          <input type="text" id="name" name="name" autocomplete="name" placeholder="Иван Петров">
+        </div>
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" autocomplete="email" placeholder="ivan@example.com">
+        </div>
+        <div class="form-group">
+          <label for="summary">Краткое описание</label>
+          <textarea id="summary" name="summary" rows="4" placeholder="Ключевые навыки и профессиональная цель"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="experience">Опыт и достижения</label>
+          <textarea id="experience" name="experience" rows="5" placeholder="Опишите выполненные задачи и результаты"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="ai-input">Исходные сведения для ИИ</label>
+          <textarea id="ai-input" rows="4" placeholder="Укажите только реальные факты: задачи, технологии, результаты"></textarea>
+          <small>Не вводите конфиденциальные данные. Проверяйте сгенерированный текст.</small>
+        </div>
+        <div class="form-group">
+          <button type="button" id="btn-ai-summary" class="btn-ai">✨ Сгенерировать описание</button>
+          <button type="button" id="btn-ai-exp" class="btn-ai">✨ Сгенерировать опыт</button>
+        </div>
+        <div class="form-group controls">
+          <button type="button" id="btn-save" class="btn-primary">💾 Сохранить черновик</button>
+          <button type="button" id="btn-load" class="btn-secondary">📂 Загрузить черновик</button>
+          <button type="button" id="btn-pdf" class="btn-success">📄 Скачать PDF</button>
+        </div>
+      </form>
+    </aside>
+    <main class="preview-area">
+      <div id="resume-preview" class="resume-paper" aria-live="polite"></div>
+    </main>
+  </div>
 </body>
 </html>
