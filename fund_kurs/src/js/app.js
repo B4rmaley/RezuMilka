@@ -1,17 +1,18 @@
-import { initEditor, saveDraft, loadDraft } from './editor.js';
+import { initEditor } from './editor.js';
 import { initAI, generateSummary, generateExperience } from './ai.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('resume-form');
   const preview = document.getElementById('resume-preview');
   const aiInput = document.getElementById('ai-input');
+  const storageKey = 'resumeDraft';
 
   function showToast(message, type = 'success') {
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
     toast.textContent = message;
     document.body.appendChild(toast);
-    setTimeout(() => toast.classList.add('show'), 10);
+    requestAnimationFrame(() => toast.classList.add('show'));
     setTimeout(() => {
       toast.classList.remove('show');
       setTimeout(() => toast.remove(), 300);
@@ -19,122 +20,116 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getFormData() {
-    if (!form) return { personal: {} };
-    const formData = new FormData(form);
-    const data = Object.fromEntries(formData);
-    return {
-      personal: {
-        name: data['name'] || '',
-        email: data['email'] || '',
-        summary: data['summary'] || ''
-      }
-    };
+    const value = id => form.elements[id]?.value?.trim() || '';
+    return { personal: { name: value('name'), email: value('email'), summary: value('summary') },
+      experienceText: value('experience') };
+  }
+
+  function addText(parent, tag, value) {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    parent.appendChild(node);
+    return node;
   }
 
   function renderPreview(data) {
     if (!preview) return;
+    preview.replaceChildren();
     const personal = data.personal || {};
-    
-    preview.innerHTML = `
-      <div class="resume-header">
-        <h1>${personal.name || 'Имя не указано'}</h1>
-        <p>${personal.email || ''}</p>
-      </div>
-      <div class="resume-summary">
-        <h2>О себе</h2>
-        <p>${personal.summary || 'Описание отсутствует'}</p>
-      </div>
-    `;
+    const header = document.createElement('div');
+    header.className = 'resume-header';
+    addText(header, 'h1', personal.name || 'Имя не указано');
+    if (personal.email) addText(header, 'p', personal.email);
+    preview.appendChild(header);
+
+    const summary = document.createElement('section');
+    summary.className = 'resume-summary';
+    addText(summary, 'h2', 'О себе');
+    addText(summary, 'p', personal.summary || 'Описание отсутствует');
+    preview.appendChild(summary);
+
+    if (data.experienceText) {
+      const experience = document.createElement('section');
+      experience.className = 'resume-summary';
+      addText(experience, 'h2', 'Опыт работы');
+      data.experienceText.split(/\n+/).map(s => s.replace(/^\s*[-•]\s*/, '').trim()).filter(Boolean)
+        .forEach(item => addText(experience, 'p', '• ' + item));
+      preview.appendChild(experience);
+    }
   }
 
-  if (form) {
-    form.addEventListener('input', () => {
-      renderPreview(getFormData());
-    });
+  function applyData(data) {
+    const p = data.personal || {};
+    for (const id of ['name', 'email', 'summary']) {
+      if (form.elements[id]) form.elements[id].value = p[id] || '';
+    }
+    if (form.elements.experience) form.elements.experience.value = data.experienceText || '';
+    renderPreview(data);
   }
 
-  if (typeof initEditor === 'function') initEditor(renderPreview);
-  if (typeof initAI === 'function') initAI();
+  form?.addEventListener('input', () => renderPreview(getFormData()));
+  initEditor?.();
+  initAI?.();
 
   document.getElementById('btn-save')?.addEventListener('click', () => {
-    const data = getFormData();
-    localStorage.setItem('resumeDraft', JSON.stringify(data));
-    showToast('Черновик сохранен!');
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(getFormData()));
+      showToast('Черновик сохранён');
+    } catch (error) {
+      showToast('Не удалось сохранить черновик в браузере', 'error');
+    }
   });
 
   document.getElementById('btn-load')?.addEventListener('click', () => {
-    const saved = localStorage.getItem('resumeDraft');
-    if (saved) {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (!saved) return showToast('Сохранённых черновиков нет', 'error');
       const data = JSON.parse(saved);
-      if (form) {
-        if (form.elements['name']) form.elements['name'].value = data.personal?.name || '';
-        if (form.elements['email']) form.elements['email'].value = data.personal?.email || '';
-        if (form.elements['summary']) form.elements['summary'].value = data.personal?.summary || '';
-      }
-      renderPreview(data);
-      showToast('Черновик загружен!');
-    } else {
-      showToast('Сохраненных черновиков нет', 'error');
+      if (!data || typeof data !== 'object') throw new Error('Некорректный формат');
+      applyData(data);
+      showToast('Черновик загружен');
+    } catch (error) {
+      showToast('Не удалось прочитать черновик: данные повреждены', 'error');
     }
   });
 
-  document.getElementById('btn-pdf')?.addEventListener('click', () => {
-    if (preview && window.html2pdf) {
-      showToast('Генерация PDF...', 'info');
-      window.html2pdf().from(preview).save('resume.pdf');
-    } else {
-      showToast('Ошибка библиотеки PDF', 'error');
+  document.getElementById('btn-pdf')?.addEventListener('click', async () => {
+    if (!preview || !window.html2pdf) return showToast('Библиотека PDF не загружена', 'error');
+    try {
+      await window.html2pdf().set({ margin: 12, filename: 'resume.pdf',
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(preview).save();
+      showToast('PDF подготовлен');
+    } catch (error) {
+      showToast('Не удалось создать PDF', 'error');
     }
   });
 
-  document.getElementById('btn-ai-summary')?.addEventListener('click', async (e) => {
-    const text = aiInput?.value.trim();
-    if (!text) {
-      showToast('Введите текст для генерации!', 'error');
-      return;
-    }
-    
-    const btn = e.target;
-    btn.textContent = 'Генерация...';
-    btn.disabled = true;
-
-    const result = await generateSummary(text);
-    
-    if (result && form.elements['summary']) {
-      form.elements['summary'].value = result;
+  async function runAI(button, task) {
+    const raw = aiInput?.value.trim();
+    if (!raw) return showToast('Введите исходные сведения для ИИ', 'error');
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Генерация…';
+    try {
+      const result = await task(raw);
+      if (!result) throw new Error('Пустой ответ');
+      const target = task === generateSummary ? form.elements.summary : form.elements.experience;
+      if (target) target.value = result;
       renderPreview(getFormData());
-      showToast('Summary успешно сгенерирован!');
-    } else if (!result) {
-      showToast('Ошибка генерации. Проверьте Ollama.', 'error');
+      showToast('Текст сгенерирован. Проверьте факты перед использованием.');
+    } catch (error) {
+      showToast('Не удалось получить ответ от Ollama. Проверьте сервер и модель.', 'error');
+    } finally {
+      button.disabled = false;
+      button.textContent = original;
     }
-    
-    btn.textContent = '✨ Сгенерировать Summary';
-    btn.disabled = false;
-  });
+  }
 
-  document.getElementById('btn-ai-exp')?.addEventListener('click', async (e) => {
-    const text = aiInput?.value.trim();
-    if (!text) {
-      showToast('Введите текст для генерации!', 'error');
-      return;
-    }
-
-    const btn = e.target;
-    btn.textContent = 'Генерация...';
-    btn.disabled = true;
-
-    const result = await generateExperience(text);
-    
-    if (result) {
-      showToast('Опыт сгенерирован! Текст выведен в консоль (F12).');
-      console.log('Сгенерированный опыт:', result);
-    } else {
-      showToast('Ошибка генерации. Проверьте Ollama.', 'error');
-    }
-    
-    btn.textContent = '✨ Добавить опыт (ИИ)';
-    btn.disabled = false;
-  });
+  document.getElementById('btn-ai-summary')?.addEventListener('click', e =>
+    runAI(e.currentTarget, generateSummary));
+  document.getElementById('btn-ai-exp')?.addEventListener('click', e =>
+    runAI(e.currentTarget, generateExperience));
 
   renderPreview(getFormData());
 });
